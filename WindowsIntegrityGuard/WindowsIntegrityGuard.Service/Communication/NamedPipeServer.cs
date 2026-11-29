@@ -30,7 +30,11 @@ namespace WindowsIntegrityGuard.Service.Communication
             {
                 try
                 {
-                    await WaitForConnectionAsync(stoppingToken);
+                    NamedPipeServerStream pipe = CreatePipe();
+
+                    await pipe.WaitForConnectionAsync(stoppingToken);
+
+                    _ = HandleClientAsync(pipe, stoppingToken);
                 }
                 catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
                 {
@@ -38,7 +42,7 @@ namespace WindowsIntegrityGuard.Service.Communication
                 }
                 catch (Exception ex)
                 {
-                    _logger.LogError(ex, "Falha durante a comunicação IPC.");
+                    _logger.LogError(ex, "Falha ao aceitar conexão IPC.");
 
                     try
                     {
@@ -54,59 +58,7 @@ namespace WindowsIntegrityGuard.Service.Communication
             _logger.LogInformation("Servidor IPC encerrado.");
         }
 
-        #region Metodos Privados
-
-        private async Task WaitForConnectionAsync(CancellationToken cancellationToken)
-        {
-            PipeSecurity pipeSecurity = CreatePipeSecurity();
-
-            await using var pipe = NamedPipeServerStreamAcl.Create(
-                PipeName,
-                PipeDirection.InOut,
-                1,
-                PipeTransmissionMode.Byte,
-                PipeOptions.Asynchronous,
-                0,
-                0,
-                pipeSecurity);
-
-            await pipe.WaitForConnectionAsync(cancellationToken);
-
-            _logger.LogDebug("Cliente conectado ao IPC.");
-
-            using var reader = new StreamReader(pipe, Encoding.UTF8, false, 1024, true);
-            using var writer = new StreamWriter(pipe, new UTF8Encoding(false), 1024, true) { AutoFlush = true };
-
-            string? requestJson = await reader.ReadLineAsync(cancellationToken);
-
-            if (string.IsNullOrWhiteSpace(requestJson))
-            {
-                await WriteResponseAsync(writer, CreateErrorResponse("Requisição vazia."));
-                return;
-            }
-
-            IpcRequest? request;
-
-            try
-            {
-                request = JsonSerializer.Deserialize<IpcRequest>(requestJson, _jsonOptions);
-            }
-            catch (JsonException)
-            {
-                await WriteResponseAsync(writer, CreateErrorResponse("JSON inválido."));
-                return;
-            }
-
-            if (request is null || string.IsNullOrWhiteSpace(request.Command))
-            {
-                await WriteResponseAsync(writer, CreateErrorResponse("Comando não informado."));
-                return;
-            }
-
-            IpcResponse response = await _requestHandler.HandleAsync(request, cancellationToken);
-
-            await WriteResponseAsync(writer, response);
-        }
+        #region Metodos Privados        
 
         private static PipeSecurity CreatePipeSecurity()
         {
@@ -138,6 +90,76 @@ namespace WindowsIntegrityGuard.Service.Communication
         {
             string json = JsonSerializer.Serialize(response, _jsonOptions);
             await writer.WriteLineAsync(json);
+        }
+
+        private NamedPipeServerStream CreatePipe()
+        {
+            PipeSecurity pipeSecurity = CreatePipeSecurity();
+
+            return NamedPipeServerStreamAcl.Create(
+                PipeName,
+                PipeDirection.InOut,
+                NamedPipeServerStream.MaxAllowedServerInstances,
+                PipeTransmissionMode.Byte,
+                PipeOptions.Asynchronous,
+                0,
+                0,
+                pipeSecurity);
+        }
+
+        private async Task HandleClientAsync(NamedPipeServerStream pipe, CancellationToken cancellationToken)
+        {
+            await using (pipe)
+            {
+                try
+                {
+                    _logger.LogDebug("Cliente conectado ao IPC.");
+
+                    using var reader = new StreamReader(pipe, Encoding.UTF8, false, 1024, true);
+                    using var writer = new StreamWriter(pipe, new UTF8Encoding(false), 1024, true) { AutoFlush = true };
+
+                    string? requestJson = await reader.ReadLineAsync(cancellationToken);
+
+                    if (string.IsNullOrWhiteSpace(requestJson))
+                    {
+                        await WriteResponseAsync(writer, CreateErrorResponse("Requisição vazia."));
+                        return;
+                    }
+
+                    IpcRequest? request;
+
+                    try
+                    {
+                        request = JsonSerializer.Deserialize<IpcRequest>(requestJson, _jsonOptions);
+                    }
+                    catch (JsonException)
+                    {
+                        await WriteResponseAsync(writer, CreateErrorResponse("JSON inválido."));
+                        return;
+                    }
+
+                    if (request is null || string.IsNullOrWhiteSpace(request.Command))
+                    {
+                        await WriteResponseAsync(writer, CreateErrorResponse("Comando não informado."));
+                        return;
+                    }
+
+                    IpcResponse response = await _requestHandler.HandleAsync(request, cancellationToken);
+
+                    await WriteResponseAsync(writer, response);
+                }
+                catch (IOException ex)
+                {
+                    _logger.LogDebug(ex, "Cliente IPC desconectou durante a comunicação.");
+                }
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                }
+                catch (Exception ex)
+                {
+                    _logger.LogError(ex, "Falha ao processar cliente IPC.");
+                }
+            }
         }
 
         #endregion

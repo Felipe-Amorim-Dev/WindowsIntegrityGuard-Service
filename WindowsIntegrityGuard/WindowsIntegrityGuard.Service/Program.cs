@@ -2,13 +2,22 @@ using Serilog;
 using Serilog.Events;
 using System.Text;
 using WindowsIntegrityGuard.Core.Interfaces;
-using WindowsIntegrityGuard.Service.Scanners;
-using WindowsIntegrityGuard.Service.Services;
 using WindowsIntegrityGuard.Core.Services;
 using WindowsIntegrityGuard.Service;
 using WindowsIntegrityGuard.Service.Communication;
+using WindowsIntegrityGuard.Service.Scanners;
+using WindowsIntegrityGuard.Service.Services;
 
 Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+
+const string mutexName = @"Global\WindowsIntegrityGuard.Service";
+using var singleInstanceMutex = new Mutex(true, mutexName, out bool isFirstInstance);
+
+if (!isFirstInstance)
+{
+    Console.WriteLine("Windows Integrity Guard Service já está em execução.");
+    return;
+}
 
 HostApplicationBuilder builder = Host.CreateApplicationBuilder(args);
 
@@ -55,5 +64,7 @@ builder.Services.AddHostedService<Worker>();
 builder.Services.AddHostedService<NamedPipeServer>();
 
 var host = builder.Build();
+
+Log.Information("Instância do Windows Integrity Guard Service iniciada. PID: {ProcessId}", Environment.ProcessId);
 
 await host.RunAsync();

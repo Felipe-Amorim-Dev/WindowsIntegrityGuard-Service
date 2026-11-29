@@ -75,8 +75,6 @@ namespace WindowsIntegrityGuard.Service.Services
             {
                 IntegrityScanResult result = await _scanner.ScanAsync(cancellationToken);
 
-                _dashboardStateService.MarkScanCompleted(result);
-
                 ScanHistoryEntry historyEntry = new()
                 {
                     StartedAt = result.StartedAt,
@@ -88,18 +86,31 @@ namespace WindowsIntegrityGuard.Service.Services
                     RequiresRepairReview = result.RequiresRepairReview
                 };
 
-                await _scanHistoryService.AddAsync(
-                    historyEntry,
-                    cancellationToken);
+                await _scanHistoryService.AddAsync(historyEntry, cancellationToken);
 
                 if (result.Status == IntegrityStatus.Failed)
                 {
                     _stateManager.TryTransition(ServiceStatus.Failed);
+                    _dashboardStateService.MarkScanCompleted(result);
                     _logger.LogError("A verificação de integridade falhou. {Message}", result.Message);
                     return;
                 }
 
                 _stateManager.TryTransition(ServiceStatus.Completed);
+                _dashboardStateService.MarkScanCompleted(result);
+
+                //_logger.LogInformation("Verificação concluída. Resultado: {Status}. {Message}", result.Status, result.Message);
+
+                DashboardSnapshot finalSnapshot = _dashboardStateService.GetSnapshot();
+
+                _logger.LogInformation(
+                    "Snapshot final do dashboard. ServiceStatus: {ServiceStatus}, IntegrityStatus: {IntegrityStatus}, Operation: {Operation}, Progress: {Progress}, LastScanAt: {LastScanAt}, Duration: {Duration}",
+                    finalSnapshot.ServiceStatus,
+                    finalSnapshot.IntegrityStatus,
+                    finalSnapshot.CurrentOperation,
+                    finalSnapshot.ScanProgress,
+                    finalSnapshot.LastScanAt,
+                    finalSnapshot.LastScanDuration);
 
                 _logger.LogInformation("Verificação concluída. Resultado: {Status}. {Message}", result.Status, result.Message);
             }

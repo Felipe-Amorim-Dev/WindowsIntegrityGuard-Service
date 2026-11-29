@@ -15,6 +15,7 @@ namespace WindowsIntegrityGuard.Core.Models
         public int? ExitCode { get; init; }
         public DateTimeOffset StartedAt { get; init; }
         public DateTimeOffset FinishedAt { get; init; }
+        public int? ProblemsFound { get; init; }
         public bool RequiresRepairReview => Status == IntegrityStatus.Corrupted;
     }
 }

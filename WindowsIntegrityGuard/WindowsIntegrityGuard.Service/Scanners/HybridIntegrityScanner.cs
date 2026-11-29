@@ -54,12 +54,13 @@ namespace WindowsIntegrityGuard.Service.Scanners
 
                 IntegrityStatus finalStatus = _classifier.Classify(sfcResult.Status, dismResult.Status);
                 string message = GetMessage(finalStatus, sfcResult.Status, dismResult.Status);
+                int problemsFound = CountProblemsFound(sfcResult.Status, dismResult.Status);
 
                 _logger.LogInformation("Classificação final de integridade: {Status}.", finalStatus);
 
                 _dashboardStateService.UpdateOperation("Finalizando verificação...", 95);
 
-                return CreateResult(finalStatus, message, sfcResult, startedAt);
+                return CreateResult(finalStatus, message, sfcResult, startedAt, problemsFound);
             }
             catch (OperationCanceledException)
             {
@@ -133,7 +134,7 @@ namespace WindowsIntegrityGuard.Service.Scanners
             }
         }
 
-        private static IntegrityScanResult CreateResult(IntegrityStatus status, string message, IntegrityScanResult sfcResult, DateTimeOffset startedAt)
+        private static IntegrityScanResult CreateResult(IntegrityStatus status, string message, IntegrityScanResult sfcResult, DateTimeOffset startedAt, int? problemsFound = null)
         {
             return new IntegrityScanResult
             {
@@ -142,7 +143,8 @@ namespace WindowsIntegrityGuard.Service.Scanners
                 Output = sfcResult.Output,
                 ExitCode = sfcResult.ExitCode,
                 StartedAt = startedAt,
-                FinishedAt = DateTimeOffset.UtcNow
+                FinishedAt = DateTimeOffset.UtcNow,
+                ProblemsFound = problemsFound
             };
         }
 
@@ -174,6 +176,23 @@ namespace WindowsIntegrityGuard.Service.Scanners
             }
 
             return "Não foi possível determinar a integridade completa do sistema com segurança.";
+        }
+
+        private static int CountProblemsFound(IntegrityStatus sfcStatus, ComponentStoreHealthStatus componentStoreStatus)
+        {
+            int problemsFound = 0;
+
+            if (sfcStatus == IntegrityStatus.Corrupted)
+            {
+                problemsFound++;
+            }
+
+            if (componentStoreStatus is ComponentStoreHealthStatus.Repairable or ComponentStoreHealthStatus.NonRepairable)
+            {
+                problemsFound++;
+            }
+
+            return problemsFound;
         }
 
         #endregion

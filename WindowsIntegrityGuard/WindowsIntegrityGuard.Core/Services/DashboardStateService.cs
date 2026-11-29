@@ -22,6 +22,7 @@ namespace WindowsIntegrityGuard.Core.Services
         private int? _problemsFound;
         private int? _problemsRepaired;
         private TimeSpan? _lastScanDuration;
+        private string _lastScanMessage = string.Empty;
 
         public DashboardStateService(ServiceStateManager stateManager)
         {
@@ -42,7 +43,8 @@ namespace WindowsIntegrityGuard.Core.Services
                     FilesVerified = _filesVerified,
                     ProblemsFound = _problemsFound,
                     ProblemsRepaired = _problemsRepaired,
-                    LastScanDuration = _lastScanDuration
+                    LastScanDuration = _lastScanDuration,
+                    LastScanMessage = _lastScanMessage
                 };
             }
         }
@@ -57,6 +59,7 @@ namespace WindowsIntegrityGuard.Core.Services
                 _filesVerified = null;
                 _problemsFound = null;
                 _problemsRepaired = null;
+                _lastScanMessage = string.Empty;
             }
         }
 
@@ -85,8 +88,9 @@ namespace WindowsIntegrityGuard.Core.Services
                 _lastScanDuration = result.FinishedAt - result.StartedAt;
                 _scanProgress = 100;
                 _filesVerified = null;
-                _problemsFound = result.Status == IntegrityStatus.Healthy ? 0 : null;
+                _problemsFound = result.ProblemsFound;
                 _problemsRepaired = null;
+                _lastScanMessage = result.Message;
             }
         }
 
