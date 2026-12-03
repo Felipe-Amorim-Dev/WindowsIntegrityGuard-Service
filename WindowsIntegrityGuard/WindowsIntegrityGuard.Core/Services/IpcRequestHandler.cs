@@ -17,14 +17,16 @@ namespace WindowsIntegrityGuard.Core.Services
         private readonly IScanCoordinator _scanCoordinator;
         private readonly IScanHistoryService _scanHistoryService;
         private readonly IServiceSettingsService _serviceSettingsService;
+        private readonly IRepairCoordinator _repairCoordinator;
 
-        public IpcRequestHandler(ServiceStateManager stateManager, IDashboardStateService dashboardStateService, IScanCoordinator scanCoordinator, IScanHistoryService scanHistoryService, IServiceSettingsService serviceSettingsService)
+        public IpcRequestHandler(ServiceStateManager stateManager, IDashboardStateService dashboardStateService, IScanCoordinator scanCoordinator, IScanHistoryService scanHistoryService, IServiceSettingsService serviceSettingsService, IRepairCoordinator repairCoordinator)
         {
             _stateManager = stateManager;
             _dashboardStateService = dashboardStateService;
             _scanCoordinator = scanCoordinator;
             _scanHistoryService = scanHistoryService;
             _serviceSettingsService = serviceSettingsService;
+            _repairCoordinator = repairCoordinator;
         }
 
         public async Task<IpcResponse> HandleAsync(IpcRequest request, CancellationToken cancellationToken = default)
@@ -47,6 +49,7 @@ namespace WindowsIntegrityGuard.Core.Services
                 "status" => CreateStatusResponse(),
                 "dashboard" => CreateDashboardResponse(),
                 "start-scan" => CreateStartScanResponse(),
+                "start-repair" => CreateStartRepairResponse(),
                 "scan-history" => await CreateScanHistoryResponseAsync(cancellationToken),
                 "get-scan-on-startup" => await GetScanOnStartupAsync(cancellationToken),
                 _ => CreateErrorResponse("Comando não reconhecido.")
@@ -168,7 +171,27 @@ namespace WindowsIntegrityGuard.Core.Services
                 Data = enabled,
                 Timestamp = DateTimeOffset.UtcNow
             };
-        }        
+        }
+
+        private IpcResponse CreateStartRepairResponse()
+        {
+            bool started = _repairCoordinator.TryStartRepair();
+
+            if (!started)
+            {
+                return new IpcResponse
+                {
+                    Success = false,
+                    Message = "Não foi possível iniciar a reparação. Verifique se existe corrupção confirmada e se nenhuma outra operação está em andamento."
+                };
+            }
+
+            return new IpcResponse
+            {
+                Success = true,
+                Message = "Reparação iniciada com sucesso."
+            };
+        }
         #endregion
     }
 }

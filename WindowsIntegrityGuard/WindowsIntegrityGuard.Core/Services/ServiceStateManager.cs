@@ -35,6 +35,7 @@ namespace WindowsIntegrityGuard.Core.Services
                     (ServiceStatus.Scanning, ServiceStatus.Failed) => true,
                     (ServiceStatus.Repairing, ServiceStatus.Completed) => true,
                     (ServiceStatus.Repairing, ServiceStatus.Failed) => true,
+                    (ServiceStatus.Completed, ServiceStatus.Repairing) => true,
                     (ServiceStatus.Completed, ServiceStatus.Idle) => true,
                     (ServiceStatus.Failed, ServiceStatus.Idle) => true,
                     _ => false

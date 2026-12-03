@@ -104,6 +104,43 @@ namespace WindowsIntegrityGuard.Core.Services
             }
         }
 
+        public void MarkRepairStarted()
+        {
+            lock (_lock)
+            {
+                _currentOperation = "Reparação em andamento";
+                _scanProgress = null;
+                _problemsRepaired = null;
+            }
+        }
+
+        public void MarkRepairCompleted(RepairResult result)
+        {
+            ArgumentNullException.ThrowIfNull(result);
+
+            lock (_lock)
+            {
+                int repairedProblems = _problemsFound ?? 0;
+
+                _integrityStatus = IntegrityStatus.Healthy;
+                _currentOperation = "Reparação concluída";
+                _scanProgress = 100;
+                _problemsFound = 0;
+                _problemsRepaired = repairedProblems;
+                _lastScanMessage = result.Message;
+            }
+        }
+
+        public void MarkRepairFailed(string message)
+        {
+            lock (_lock)
+            {
+                _currentOperation = "Falha durante a reparação";
+                _scanProgress = null;
+                _lastScanMessage = message;
+            }
+        }
+
         #region Metodos Privados
 
         private static string GetCompletedOperation(IntegrityStatus status)

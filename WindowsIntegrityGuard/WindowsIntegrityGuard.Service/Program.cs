@@ -54,6 +54,7 @@ builder.Services.AddSingleton<IFileHashService, FileHashService>();
 builder.Services.AddSingleton<IDigitalSignatureService, DigitalSignatureService>();
 builder.Services.AddSingleton<IIntegrityResultClassifier, IntegrityResultClassifier>();
 builder.Services.AddSingleton<IScanCoordinator, ScanCoordinator>();
+builder.Services.AddSingleton<IRepairCoordinator, RepairCoordinator>();
 builder.Services.AddSingleton<ISfcRepairService, SfcRepairService>();
 builder.Services.AddSingleton<IDismRepairService, DismRepairService>();
 builder.Services.AddSingleton<IRepairValidationService, RepairValidationService>();
