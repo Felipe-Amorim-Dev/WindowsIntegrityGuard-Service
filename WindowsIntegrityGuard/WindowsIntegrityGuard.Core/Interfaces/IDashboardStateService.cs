@@ -17,5 +17,6 @@ namespace WindowsIntegrityGuard.Core.Interfaces
         void MarkRepairStarted();
         void MarkRepairCompleted(RepairResult result);
         void MarkRepairFailed(string message);
+        void UpdateRepairOperation(string operation, double? progress = null);
     }
 }

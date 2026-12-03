@@ -13,11 +13,13 @@ namespace WindowsIntegrityGuard.Service.Services
     public sealed class DismRepairService : IDismRepairService
     {
         private readonly TimeSpan _timeout;
+        private readonly ILogger<DismRepairService> _logger;
 
-        public DismRepairService(IConfiguration configuration)
+        public DismRepairService(IConfiguration configuration, ILogger<DismRepairService> logger)
         {
             int minutes = configuration.GetValue<int>("WindowsIntegrityGuard:RepairTimeoutMinutes", 60);
             _timeout = TimeSpan.FromMinutes(minutes > 0 ? minutes : 60);
+            _logger = logger;
         }
 
         public async Task<RepairCommandResult> RepairAsync(CancellationToken cancellationToken = default)
@@ -82,13 +84,18 @@ namespace WindowsIntegrityGuard.Service.Services
                 string output = await outputTask;
                 string error = await errorTask;
 
+                if (process.ExitCode != 0)
+                {
+                    _logger.LogError("DISM falhou. ExitCode: {ExitCode}. StdOut: {Output}. StdErr: {Error}", process.ExitCode, output.Trim(), error.Trim());
+                }
+
                 return new RepairCommandResult
                 {
                     Status = process.ExitCode == 0 ? RepairCommandStatus.Success : RepairCommandStatus.Failed,
                     ExitCode = process.ExitCode,
                     Output = output,
                     ErrorOutput = error,
-                    Message = process.ExitCode == 0 ? "DISM executado." : "O DISM retornou uma falha.",
+                    Message = process.ExitCode == 0 ? "DISM executado com sucesso." : CreateFailureMessage(process.ExitCode, output, error),
                     StartedAt = startedAt,
                     FinishedAt = DateTimeOffset.UtcNow
                 };
@@ -112,6 +119,21 @@ namespace WindowsIntegrityGuard.Service.Services
                 StartedAt = startedAt,
                 FinishedAt = DateTimeOffset.UtcNow
             };
+        }
+
+        private static string CreateFailureMessage(int exitCode, string output, string error)
+        {
+            string details = !string.IsNullOrWhiteSpace(error) ? error.Trim() : output.Trim();
+
+            if (string.IsNullOrWhiteSpace(details))
+            {
+                return $"O DISM falhou com o código {exitCode}.";
+            }
+
+            string[] lines = details.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            string summary = string.Join(" ", lines.TakeLast(Math.Min(4, lines.Length)));
+
+            return $"O DISM falhou com o código {exitCode}. {summary}";
         }
     }
 }

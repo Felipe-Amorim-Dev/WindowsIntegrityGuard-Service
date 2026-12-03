@@ -17,14 +17,16 @@ namespace WindowsIntegrityGuard.Core.Services
         private readonly IDismRepairService _dismRepairService;
         private readonly IRepairValidationService _validationService;
         private readonly IRepairHistoryService _historyService;
+        private readonly IDashboardStateService _dashboardStateService;
 
-        public RepairEngine(ILogger<RepairEngine> logger, ISfcRepairService sfcRepairService, IDismRepairService dismRepairService, IRepairValidationService validationService, IRepairHistoryService historyService)
+        public RepairEngine(ILogger<RepairEngine> logger, ISfcRepairService sfcRepairService, IDismRepairService dismRepairService, IRepairValidationService validationService, IRepairHistoryService historyService, IDashboardStateService dashboardStateService)
         {
             _logger = logger;
             _sfcRepairService = sfcRepairService;
             _dismRepairService = dismRepairService;
             _validationService = validationService;
             _historyService = historyService;
+            _dashboardStateService = dashboardStateService;
         }
 
         public async Task<RepairResult> RepairAsync(RepairRequest request, CancellationToken cancellationToken = default)
@@ -58,6 +60,7 @@ namespace WindowsIntegrityGuard.Core.Services
                     return result;
                 }
 
+                _dashboardStateService.UpdateRepairOperation("Executando reparação dos arquivos protegidos do Windows...", 15);
                 _logger.LogInformation("Executando SFC para tentativa inicial de reparação.");
 
                 RepairCommandResult sfcResult = await _sfcRepairService.RepairAsync(cancellationToken);
@@ -72,12 +75,15 @@ namespace WindowsIntegrityGuard.Core.Services
                     return result;
                 }
 
+                _dashboardStateService.UpdateRepairOperation("Validando integridade após a reparação inicial...", 35);
                 _logger.LogInformation("SFC concluído. Iniciando validação pós-reparo.");
 
                 RepairValidationResult validationResult = await _validationService.ValidateAsync(cancellationToken);
 
                 if (validationResult.IsSuccessful)
                 {
+                    _dashboardStateService.UpdateOperation("Reparação concluída. Finalizando...", 95);
+
                     RepairResult result = CreateResult(RepairStatus.Completed, "O SFC reparou o sistema e a validação confirmou a integridade.", startedAt, true, false, true, sfcResult.ExitCode);
 
                     _logger.LogInformation("A validação confirmou a integridade após o SFC.");
@@ -86,6 +92,7 @@ namespace WindowsIntegrityGuard.Core.Services
                     return result;
                 }
 
+                _dashboardStateService.UpdateRepairOperation("Reparando o Component Store do Windows com DISM...", 50);
                 _logger.LogWarning("A validação após o SFC não confirmou a integridade. Iniciando DISM.");
 
                 RepairCommandResult dismResult = await _dismRepairService.RepairAsync(cancellationToken);
@@ -100,6 +107,7 @@ namespace WindowsIntegrityGuard.Core.Services
                     return result;
                 }
 
+                _dashboardStateService.UpdateRepairOperation("Executando nova reparação dos arquivos protegidos...", 70);
                 _logger.LogInformation("DISM concluído. Executando nova verificação e reparação com SFC.");
 
                 RepairCommandResult secondSfcResult = await _sfcRepairService.RepairAsync(cancellationToken);
@@ -114,6 +122,7 @@ namespace WindowsIntegrityGuard.Core.Services
                     return result;
                 }
 
+                _dashboardStateService.UpdateRepairOperation("Validando a integridade final do sistema...", 85);
                 _logger.LogInformation("Segundo SFC concluído. Executando validação final.");
 
                 RepairValidationResult finalValidation = await _validationService.ValidateAsync(cancellationToken);
@@ -127,6 +136,8 @@ namespace WindowsIntegrityGuard.Core.Services
 
                     return result;
                 }
+
+                _dashboardStateService.UpdateRepairOperation("Reparação concluída. Consolidando resultado...", 95);
 
                 RepairResult completedResult = CreateResult(RepairStatus.Completed, "A integridade do sistema foi restaurada com sucesso.", startedAt, true, true, true, secondSfcResult.ExitCode);
 

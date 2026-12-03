@@ -22,7 +22,9 @@ namespace WindowsIntegrityGuard.Tests
             var scanCoordinator = new FakeScanCoordinator();
             var scanHistoryService = new FakeScanHistoryService();
             var serviceSettingsService = new FakeServiceSettingsService();
-            var handler = new IpcRequestHandler(stateManager, dashboardStateService, scanCoordinator, scanHistoryService, serviceSettingsService);
+            var repairCoordinator = new FakeRepairCoordinator();
+
+            var handler = new IpcRequestHandler(stateManager, dashboardStateService, scanCoordinator, scanHistoryService, serviceSettingsService, repairCoordinator);
 
             var request = new IpcRequest
             {
@@ -43,7 +45,9 @@ namespace WindowsIntegrityGuard.Tests
             var scanCoordinator = new FakeScanCoordinator();
             var scanHistoryService = new FakeScanHistoryService();
             var serviceSettingsService = new FakeServiceSettingsService();
-            var handler = new IpcRequestHandler(stateManager, dashboardStateService, scanCoordinator, scanHistoryService, serviceSettingsService);            
+            var repairCoordinator = new FakeRepairCoordinator();
+
+            var handler = new IpcRequestHandler(stateManager, dashboardStateService, scanCoordinator, scanHistoryService, serviceSettingsService, repairCoordinator);
 
             var request = new IpcRequest
             {
@@ -64,7 +68,9 @@ namespace WindowsIntegrityGuard.Tests
             var scanCoordinator = new FakeScanCoordinator();
             var scanHistoryService = new FakeScanHistoryService();
             var serviceSettingsService = new FakeServiceSettingsService();
-            var handler = new IpcRequestHandler(stateManager, dashboardStateService, scanCoordinator, scanHistoryService, serviceSettingsService);
+            var repairCoordinator = new FakeRepairCoordinator();
+
+            var handler = new IpcRequestHandler(stateManager, dashboardStateService, scanCoordinator, scanHistoryService, serviceSettingsService, repairCoordinator);
 
             var request = new IpcRequest
             {
@@ -85,7 +91,9 @@ namespace WindowsIntegrityGuard.Tests
             var scanCoordinator = new FakeScanCoordinator();
             var scanHistoryService = new FakeScanHistoryService();
             var serviceSettingsService = new FakeServiceSettingsService();
-            var handler = new IpcRequestHandler(stateManager, dashboardStateService, scanCoordinator, scanHistoryService, serviceSettingsService);
+            var repairCoordinator = new FakeRepairCoordinator();
+
+            var handler = new IpcRequestHandler(stateManager, dashboardStateService, scanCoordinator, scanHistoryService, serviceSettingsService, repairCoordinator);
 
             var request = new IpcRequest
             {
@@ -105,7 +113,9 @@ namespace WindowsIntegrityGuard.Tests
             var scanCoordinator = new FakeScanCoordinator(false);
             var scanHistoryService = new FakeScanHistoryService();
             var serviceSettingsService = new FakeServiceSettingsService();
-            var handler = new IpcRequestHandler(stateManager, dashboardStateService, scanCoordinator, scanHistoryService, serviceSettingsService);
+            var repairCoordinator = new FakeRepairCoordinator();
+
+            var handler = new IpcRequestHandler(stateManager, dashboardStateService, scanCoordinator, scanHistoryService, serviceSettingsService, repairCoordinator);
 
             var request = new IpcRequest
             {
@@ -125,7 +135,9 @@ namespace WindowsIntegrityGuard.Tests
             var scanCoordinator = new FakeScanCoordinator();
             var scanHistoryService = new FakeScanHistoryService();
             var serviceSettingsService = new FakeServiceSettingsService();
-            var handler = new IpcRequestHandler(stateManager, dashboardStateService, scanCoordinator, scanHistoryService, serviceSettingsService);
+            var repairCoordinator = new FakeRepairCoordinator();
+
+            var handler = new IpcRequestHandler(stateManager, dashboardStateService, scanCoordinator, scanHistoryService, serviceSettingsService, repairCoordinator);
 
             var request = new IpcRequest
             {
@@ -145,7 +157,9 @@ namespace WindowsIntegrityGuard.Tests
             var scanCoordinator = new FakeScanCoordinator();
             var scanHistoryService = new FakeScanHistoryService();
             var serviceSettingsService = new FakeServiceSettingsService();
-            var handler = new IpcRequestHandler(stateManager, dashboardStateService, scanCoordinator, scanHistoryService, serviceSettingsService);
+            var repairCoordinator = new FakeRepairCoordinator();
+
+            var handler = new IpcRequestHandler(stateManager, dashboardStateService, scanCoordinator, scanHistoryService, serviceSettingsService, repairCoordinator);
 
             var request = new IpcRequest
             {
@@ -165,9 +179,10 @@ namespace WindowsIntegrityGuard.Tests
             var scanCoordinator = new FakeScanCoordinator();
             var scanHistoryService = new FakeScanHistoryService();
             var serviceSettingsService = new FakeServiceSettingsService();
+            var repairCoordinator = new FakeRepairCoordinator();
             await serviceSettingsService.SetScanOnStartupAsync(true);
 
-            var handler = new IpcRequestHandler(stateManager, dashboardStateService, scanCoordinator, scanHistoryService, serviceSettingsService);
+            var handler = new IpcRequestHandler(stateManager, dashboardStateService, scanCoordinator, scanHistoryService, serviceSettingsService, repairCoordinator);
 
             IpcResponse response = await handler.HandleAsync(new IpcRequest { Command = "get-scan-on-startup" });
 
@@ -183,8 +198,9 @@ namespace WindowsIntegrityGuard.Tests
             var scanCoordinator = new FakeScanCoordinator();
             var scanHistoryService = new FakeScanHistoryService();
             var serviceSettingsService = new FakeServiceSettingsService();
+            var repairCoordinator = new FakeRepairCoordinator();
 
-            var handler = new IpcRequestHandler(stateManager, dashboardStateService, scanCoordinator, scanHistoryService, serviceSettingsService);
+            var handler = new IpcRequestHandler(stateManager, dashboardStateService, scanCoordinator, scanHistoryService, serviceSettingsService, repairCoordinator);
 
             IpcResponse response = await handler.HandleAsync(new IpcRequest { Command = "set-scan-on-startup:true" });
             ServiceSettings settings = await serviceSettingsService.LoadAsync();
@@ -201,8 +217,9 @@ namespace WindowsIntegrityGuard.Tests
             var scanCoordinator = new FakeScanCoordinator();
             var scanHistoryService = new FakeScanHistoryService();
             var serviceSettingsService = new FakeServiceSettingsService();
+            var repairCoordinator = new FakeRepairCoordinator();
 
-            var handler = new IpcRequestHandler(stateManager, dashboardStateService, scanCoordinator, scanHistoryService, serviceSettingsService);
+            var handler = new IpcRequestHandler(stateManager, dashboardStateService, scanCoordinator, scanHistoryService, serviceSettingsService, repairCoordinator);
 
             IpcResponse response = await handler.HandleAsync(new IpcRequest { Command = "set-scan-on-startup:invalid" });
 
@@ -232,11 +249,31 @@ namespace WindowsIntegrityGuard.Tests
             {
             }
 
+            public void UpdateOperation(string operation, double? progress = null)
+            {
+            }
+
             public void MarkScanCompleted(IntegrityScanResult result)
             {
             }
 
             public void MarkScanFailed()
+            {
+            }
+
+            public void MarkRepairStarted()
+            {
+            }
+
+            public void MarkRepairCompleted(RepairResult result)
+            {
+            }
+
+            public void MarkRepairFailed(string message)
+            {
+            }
+
+            public void UpdateRepairOperation(string operation, double? progress = null)
             {
             }
         }
@@ -289,6 +326,21 @@ namespace WindowsIntegrityGuard.Tests
             {
                 _settings.ScanOnStartup = enabled;
                 return Task.CompletedTask;
+            }
+        }
+
+        private sealed class FakeRepairCoordinator : IRepairCoordinator
+        {
+            private readonly bool _startResult;
+
+            public FakeRepairCoordinator(bool startResult = true)
+            {
+                _startResult = startResult;
+            }
+
+            public bool TryStartRepair()
+            {
+                return _startResult;
             }
         }
     }

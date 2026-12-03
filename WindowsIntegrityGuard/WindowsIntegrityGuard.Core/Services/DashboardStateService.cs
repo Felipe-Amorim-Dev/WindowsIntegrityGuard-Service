@@ -67,12 +67,25 @@ namespace WindowsIntegrityGuard.Core.Services
         {
             lock (_lock)
             {
-                _currentOperation = operation;
-
-                if (progress.HasValue)
+                if (_stateManager.Status == ServiceStatus.Repairing)
                 {
-                    _scanProgress = Math.Clamp(progress.Value, 0, 100);
+                    return;
                 }
+
+                SetOperation(operation, progress);
+            }
+        }
+
+        public void UpdateRepairOperation(string operation, double? progress = null)
+        {
+            lock (_lock)
+            {
+                if (_stateManager.Status != ServiceStatus.Repairing)
+                {
+                    return;
+                }
+
+                SetOperation(operation, progress);
             }
         }
 
@@ -108,8 +121,8 @@ namespace WindowsIntegrityGuard.Core.Services
         {
             lock (_lock)
             {
-                _currentOperation = "Reparação em andamento";
-                _scanProgress = null;
+                _currentOperation = "Preparando reparação...";
+                _scanProgress = 5;
                 _problemsRepaired = null;
             }
         }
@@ -153,6 +166,16 @@ namespace WindowsIntegrityGuard.Core.Services
                 IntegrityStatus.Failed => "Falha durante a verificação",
                 _ => "Operação concluída"
             };
+        }
+
+        private void SetOperation(string operation, double? progress)
+        {
+            _currentOperation = operation;
+
+            if (progress.HasValue)
+            {
+                _scanProgress = Math.Clamp(progress.Value, 0, 100);
+            }
         }
 
         #endregion

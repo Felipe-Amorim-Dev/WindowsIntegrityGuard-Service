@@ -8,6 +8,7 @@ using WindowsIntegrityGuard.Core.Enums;
 using WindowsIntegrityGuard.Core.Models;
 using WindowsIntegrityGuard.Core.Services;
 using WindowsIntegrityGuard.Tests.Testes;
+using WindowsIntegrityGuard.Core.Interfaces;
 
 namespace WindowsIntegrityGuard.Tests
 {
@@ -20,8 +21,9 @@ namespace WindowsIntegrityGuard.Tests
             var dism = new FakeDismRepairService(CreateSuccessCommandResult());
             var validation = new FakeRepairValidationService();
             var history = new FakeRepairHistoryService();
+            var dashboard = new FakeDashboardStateService();
 
-            var engine = new RepairEngine(NullLogger<RepairEngine>.Instance, sfc, dism, validation, history);
+            var engine = new RepairEngine(NullLogger<RepairEngine>.Instance, sfc, dism, validation, history, dashboard);
 
             var request = new RepairRequest
             {
@@ -44,8 +46,9 @@ namespace WindowsIntegrityGuard.Tests
             var dism = new FakeDismRepairService(CreateSuccessCommandResult());
             var validation = new FakeRepairValidationService();
             var history = new FakeRepairHistoryService();
+            var dashboard = new FakeDashboardStateService();
 
-            var engine = new RepairEngine(NullLogger<RepairEngine>.Instance, sfc, dism, validation, history);
+            var engine = new RepairEngine(NullLogger<RepairEngine>.Instance, sfc, dism, validation, history, dashboard);
 
             var request = new RepairRequest
             {
@@ -67,8 +70,9 @@ namespace WindowsIntegrityGuard.Tests
             var dism = new FakeDismRepairService(CreateSuccessCommandResult());
             var validation = new FakeRepairValidationService(CreateValidationResult(true));
             var history = new FakeRepairHistoryService();
+            var dashboard = new FakeDashboardStateService();
 
-            var engine = new RepairEngine(NullLogger<RepairEngine>.Instance, sfc, dism, validation, history);
+            var engine = new RepairEngine(NullLogger<RepairEngine>.Instance, sfc, dism, validation, history, dashboard);
 
             var request = new RepairRequest
             {
@@ -94,8 +98,9 @@ namespace WindowsIntegrityGuard.Tests
             var dism = new FakeDismRepairService(CreateSuccessCommandResult());
             var validation = new FakeRepairValidationService(CreateValidationResult(false), CreateValidationResult(true));
             var history = new FakeRepairHistoryService();
+            var dashboard = new FakeDashboardStateService();
 
-            var engine = new RepairEngine(NullLogger<RepairEngine>.Instance, sfc, dism, validation, history);
+            var engine = new RepairEngine(NullLogger<RepairEngine>.Instance, sfc, dism, validation, history, dashboard);
 
             var request = new RepairRequest
             {
@@ -122,8 +127,9 @@ namespace WindowsIntegrityGuard.Tests
             var dism = new FakeDismRepairService(CreateSuccessCommandResult());
             var validation = new FakeRepairValidationService();
             var history = new FakeRepairHistoryService();
+            var dashboard = new FakeDashboardStateService();
 
-            var engine = new RepairEngine(NullLogger<RepairEngine>.Instance, sfc, dism, validation, history);
+            var engine = new RepairEngine(NullLogger<RepairEngine>.Instance, sfc, dism, validation, history, dashboard);
 
             var request = new RepairRequest
             {
@@ -146,8 +152,9 @@ namespace WindowsIntegrityGuard.Tests
             var dism = new FakeDismRepairService(CreateFailedCommandResult());
             var validation = new FakeRepairValidationService(CreateValidationResult(false));
             var history = new FakeRepairHistoryService();
+            var dashboard = new FakeDashboardStateService();
 
-            var engine = new RepairEngine(NullLogger<RepairEngine>.Instance, sfc, dism, validation, history);
+            var engine = new RepairEngine(NullLogger<RepairEngine>.Instance, sfc, dism, validation, history, dashboard);
 
             var request = new RepairRequest
             {
@@ -170,8 +177,9 @@ namespace WindowsIntegrityGuard.Tests
             var dism = new FakeDismRepairService(CreateSuccessCommandResult());
             var validation = new FakeRepairValidationService(CreateValidationResult(false), CreateValidationResult(false));
             var history = new FakeRepairHistoryService();
+            var dashboard = new FakeDashboardStateService();
 
-            var engine = new RepairEngine(NullLogger<RepairEngine>.Instance, sfc, dism, validation, history);
+            var engine = new RepairEngine(NullLogger<RepairEngine>.Instance, sfc, dism, validation, history, dashboard);
 
             var request = new RepairRequest
             {
@@ -195,8 +203,9 @@ namespace WindowsIntegrityGuard.Tests
             var dism = new FakeDismRepairService(CreateSuccessCommandResult());
             var validation = new FakeRepairValidationService(CreateValidationResult(false));
             var history = new FakeRepairHistoryService();
+            var dashboard = new FakeDashboardStateService();
 
-            var engine = new RepairEngine(NullLogger<RepairEngine>.Instance, sfc, dism, validation, history);
+            var engine = new RepairEngine(NullLogger<RepairEngine>.Instance, sfc, dism, validation, history, dashboard);
 
             var request = new RepairRequest
             {
@@ -222,8 +231,9 @@ namespace WindowsIntegrityGuard.Tests
             var dism = new FakeDismRepairService(CreateSuccessCommandResult());
             var validation = new FakeRepairValidationService(CreateValidationResult(true));
             var history = new FakeRepairHistoryService();
+            var dashboard = new FakeDashboardStateService();
 
-            var engine = new RepairEngine(NullLogger<RepairEngine>.Instance, sfc, dism, validation, history);
+            var engine = new RepairEngine(NullLogger<RepairEngine>.Instance, sfc, dism, validation, history, dashboard);
 
             var request = new RepairRequest
             {
@@ -238,6 +248,35 @@ namespace WindowsIntegrityGuard.Tests
             await Assert.ThrowsAsync<OperationCanceledException>(() => engine.RepairAsync(request, cancellationTokenSource.Token));
 
             Assert.Empty(history.Results);
+        }
+
+        [Fact]
+        public async Task RepairAsync_ShouldUpdateDashboardProgress_DuringFullRepairFlow()
+        {
+            var sfc = new FakeSfcRepairService(CreateSuccessCommandResult(), CreateSuccessCommandResult());
+            var dism = new FakeDismRepairService(CreateSuccessCommandResult());
+            var validation = new FakeRepairValidationService(CreateValidationResult(false), CreateValidationResult(true));
+            var history = new FakeRepairHistoryService();
+            var dashboard = new FakeDashboardStateService();
+
+            var engine = new RepairEngine(NullLogger<RepairEngine>.Instance, sfc, dism, validation, history, dashboard);
+
+            var request = new RepairRequest
+            {
+                Assessment = CreateAssessment(IntegrityStatus.Corrupted),
+                AllowRepair = true
+            };
+
+            RepairResult result = await engine.RepairAsync(request);
+
+            Assert.Equal(RepairStatus.Completed, result.Status);
+
+            Assert.Contains(dashboard.Updates, x => x.Progress == 15);
+            Assert.Contains(dashboard.Updates, x => x.Progress == 35);
+            Assert.Contains(dashboard.Updates, x => x.Progress == 50);
+            Assert.Contains(dashboard.Updates, x => x.Progress == 70);
+            Assert.Contains(dashboard.Updates, x => x.Progress == 85);
+            Assert.Contains(dashboard.Updates, x => x.Progress == 95);
         }
 
         #region Metodos privados
@@ -282,6 +321,49 @@ namespace WindowsIntegrityGuard.Tests
                 IntegrityStatus = isSuccessful ? IntegrityStatus.Healthy : IntegrityStatus.Corrupted,
                 ValidatedAt = DateTimeOffset.UtcNow
             };
+        }
+
+        private sealed class FakeDashboardStateService : IDashboardStateService
+        {
+            public List<(string Operation, double? Progress)> Updates { get; } = [];
+
+            public DashboardSnapshot GetSnapshot()
+            {
+                return new DashboardSnapshot();
+            }
+
+            public void MarkScanStarted()
+            {
+            }
+
+            public void UpdateOperation(string operation, double? progress = null)
+            {
+            }
+
+            public void MarkScanCompleted(IntegrityScanResult result)
+            {
+            }
+
+            public void MarkScanFailed()
+            {
+            }
+
+            public void MarkRepairStarted()
+            {
+            }
+
+            public void MarkRepairCompleted(RepairResult result)
+            {
+            }
+
+            public void MarkRepairFailed(string message)
+            {
+            }
+
+            public void UpdateRepairOperation(string operation, double? progress = null)
+            {
+                Updates.Add((operation, progress));
+            }
         }
 
         #endregion
